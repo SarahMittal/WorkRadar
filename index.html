@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WorkRadar</title>
+<meta name="claude:search" content="WorkRadar is a working MVP of a manager dashboard that gathers Slack, Jira, GitHub and email work into one AI-ranked view, using invented sample data for a music app team. A person reads an AI summary, browses a priority feed, opens item details, searches, and assigns, snoozes or marks work done. It has a calm light design, similar to an engineering manager's daily briefing tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="#dashboard" aria-label="WorkRadar home">
+    <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#0E7C6B"/><circle cx="16" cy="16" r="9" stroke="#BFE9E1" stroke-width="1.6"/><circle cx="16" cy="16" r="4.2" stroke="#BFE9E1" stroke-width="1.6"/><path d="M16 16 L25 9" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="22" cy="11.2" r="2" fill="#FFD27A"/></svg>
+    WorkRadar</a>
+  <nav aria-label="Main">
+    <a href="#dashboard" data-nav="dashboard">Dashboard</a>
+    <a href="#feed" data-nav="feed">Priority feed</a>
+    <a href="#search" data-nav="search">Search</a>
+  </nav>
+  <form class="tsearch" id="tform" role="search">
+    <label for="tq" class="sr">Search all work</label>
+    <span id="tsearch-icon"></span>
+    <input id="tq" type="search" placeholder="Search tickets, PRs, threads, mail" autocomplete="off">
+  </form>
+  <div class="avatar-me" title="Sarah" aria-label="Signed in as Sarah">S</div>
+</div></header>
+<main id="app" tabindex="-1"></main>
+<div id="toast-host" aria-live="polite"></div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/store.js"></script>
+<script src="js/saved-summary.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

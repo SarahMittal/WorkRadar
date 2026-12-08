@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>WorkRadar tests</title></head>
+<body>
+  <h1>WorkRadar tests</h1>
+  <pre id="out">Tests did not run.</pre>
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/saved-summary.js"></script>
+  <script>
+    const results = [];
+    const check = (name, ok) => results.push(`${ok ? "PASS" : "FAIL"}  ${name}`);
+    const { detectBlocker, buildClusters, summarize, nextStep, search } = WR.engine;
+    const base = { id: "x", owner: "Ana", from: "Ana", updatedHours: 1 };
+    const blocked = (extra) => Boolean(detectBlocker({ ...base, ...extra }));
+
+    // ---- Blocker rules (PRD section 8) ----
+    check("Jira Blocked status is a blocker", blocked({ source: "jira", status: "Blocked" }));
+    check("Jira flag is a blocker", blocked({ source: "jira", status: "In Progress", flagged: true }));
+    check("PR review at 24h is not yet a blocker", !blocked({ source: "github", reviewRequestedHours: 24 }));
+    check("PR review over 24h is a blocker", blocked({ source: "github", reviewRequestedHours: 25 }));
+    check("Failing CI is a blocker", blocked({ source: "github", ciFailingHours: 1 }));
+    check("Unanswered Slack over 24h is a blocker", blocked({ source: "slack", unanswered: true, sentHours: 25 }));
+    check("Unanswered email under 24h is not", !blocked({ source: "email", unanswered: true, sentHours: 5 }));
+    check("Closed work is never a blocker", !blocked({ source: "jira", status: "Blocked", closed: true }));
+
+    // ---- Grouping and ranking ----
+    const clusters = buildClusters(WR.items);
+    const open = clusters.filter((c) => c.open);
+    const get = (key) => clusters.find((c) => c.key === key);
+    check("Items sharing a work key are grouped", get("APP-482").items.length === 5);
+    check("Production incident ranks first", clusters[0].key === "APP-482");
+    check("Waiting on the manager lifts release v8.4 to second", clusters[1].key === "REL-84");
+    check("Every open group has a reason", open.every((c) => c.reason.length > 0));
+    check("Finished work is not ranked as open", !open.some((c) => c.key === "APP-480"));
+    check("Every score is explained by its signals",
+      open.every((c) => Math.abs(c.signals.reduce((s, x) => s + x.points, 0) - c.score) <= c.signals.length));
+    check("Summary lines all cite an item", summarize(WR.items).bullets.every((b) => b.itemIds.length === 1));
+    check("Item ids are unique", new Set(WR.items.map((i) => i.id)).size === WR.items.length);
+
+    // ---- Next step ----
+    check("Next step: reply when waiting on the manager", nextStep(get("REL-84")).startsWith("Reply to Nitesh"));
+    check("Next step: get a stuck PR reviewed", nextStep(get("APP-482")).startsWith("Ask someone to review Neha"));
+    check("Next step: finished work needs nothing", nextStep(get("APP-480")).startsWith("Nothing to do"));
+
+    // ---- Search ----
+    check("Search finds items by word", search(WR.items, "download").length >= 4);
+    check("Search finds items by person", search(WR.items, "ravi").some((i) => i.id === "j2"));
+    check("Search finds items by ticket key", search(WR.items, "APP-455").length === 2);
+    check("Search needs every word to match", search(WR.items, "download zzzz").length === 0);
+    check("Empty search returns nothing", search(WR.items, "  ").length === 0);
+
+    // ---- The saved summary ----
+    const ids = new Set(WR.items.map((i) => i.id));
+    check("Saved summary cites only real items",
+      WR.savedSummary.bullets.length > 0 && WR.savedSummary.bullets.every((b) => b.itemIds.length && b.itemIds.every((id) => ids.has(id))));
+
+    // ---- Actions: Assign, Snooze, Mark done ----
+    const fakeStorage = () => { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
+    let now = 1_000_000;
+    const clock = () => now;
+    const mem = fakeStorage();
+    const s = WR.createStore(mem, clock);
+    check("New work is open", s.status("APP-482") === "open");
+    s.assign("APP-482", "Neha");
+    check("Assign sets the assignee", s.assignee("APP-482") === "Neha");
+    s.unassign("APP-482");
+    check("Clear assignment removes it", s.assignee("APP-482") === null);
+    s.snooze("APP-455", now + 3600_000);
+    check("Snooze hides work", s.status("APP-455") === "snoozed");
+    now += 3600_001;
+    check("A finished snooze brings work back", s.status("APP-455") === "open");
+    let threw = false;
+    try { s.snooze("APP-455", now - 1); } catch { threw = true; }
+    check("Snooze in the past is refused", threw);
+    s.snooze("REL-84", now + 5000);
+    s.markDone("REL-84");
+    check("Mark done wins over a snooze", s.status("REL-84") === "done" && s.snoozeUntil("REL-84") === null);
+    s.reopen("REL-84");
+    check("Reopen brings done work back", s.status("REL-84") === "open");
+    s.markDone("APP-471"); s.assign("APP-490", "Tara");
+    const again = WR.createStore(mem, clock);
+    check("Actions survive a reload", again.status("APP-471") === "done" && again.assignee("APP-490") === "Tara");
+    check("Store works without storage", WR.createStore(null, clock).status("APP-1") === "open");
+    check("Store survives corrupt storage", WR.createStore({ getItem: () => "{not json", setItem() {} }, clock).status("APP-1") === "open");
+    again.reset();
+    check("Reset clears every action", again.status("APP-471") === "open" && again.assignee("APP-490") === null);
+
+    const opts = WR.snoozeOptions(new Date(2026, 11, 8, 11, 0));
+    check("Snooze menu has three future times", opts.length === 3 && opts.every((o) => o.until > new Date(2026, 11, 8, 11, 0).getTime()));
+    check("Tomorrow option is 9:00 AM", new Date(opts[1].until).getHours() === 9 && new Date(opts[1].until).getDate() === 9);
+    check("Monday option is a Monday", new Date(opts[2].until).getDay() === 1);
+
+    const failed = results.filter((r) => r.startsWith("FAIL")).length;
+    document.getElementById("out").textContent =
+      `${results.join("\n")}\n\n${results.length - failed} passed, ${failed} failed`;
+  </script>
+</body>
+</html>

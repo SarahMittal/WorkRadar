@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Source item · WorkRadar demo</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main class="narrow">
+    <section class="card">
+      <p class="sub">Demo stand-in for the source tool. With live data, this link opens Jira, GitHub, Slack or email directly.</p>
+      <h2 id="title"></h2>
+      <dl id="fields"></dl>
+      <p><a href="index.html">Back to WorkRadar</a></p>
+    </section>
+  </main>
+  <script src="js/data.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get("id");
+    const item = WR.items.find((i) => i.id === id);
+    document.getElementById("title").textContent = item ? item.title : "Item not found";
+    const labels = {
+      source: "Source", ref: "Work key", owner: "Owner", from: "From", waitingOn: "Waiting on",
+      status: "Status", priority: "Priority", impact: "Impact", blockedReason: "Blocked reason",
+      blockedHours: "Blocked (hours)", flagged: "Flagged", ciFailingHours: "CI failing (hours)",
+      reviewRequestedHours: "Review requested (hours ago)", unanswered: "Unanswered",
+      sentHours: "Sent (hours ago)", dueInHours: "Due in (hours)", updatedHours: "Updated (hours ago)",
+    };
+    for (const [key, label] of Object.entries(labels)) {
+      if (!item || item[key] == null) continue;
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = label;
+      dd.textContent = String(item[key]);
+      document.getElementById("fields").append(dt, dd);
+    }
+  </script>
+</body>
+</html>
